@@ -1,0 +1,354 @@
+<title>MTO Target Sell Price</title>
+<meta name="claude:search" content="A batch calculator for made-to-order product quotes that turns factory cost, freight, HS-code duty, fees, licensing and a target gross margin into a target sell price per SKU. You edit an Excel-style grid and a duty-rate table, and each row's price, landed cost and margin check update live. A stacked bar breaks the selected SKU's price into its cost, fee and margin parts. Also called a price build-up, landed cost or quote calculator.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a pricing desk tool shown to buyers and finance
+   IDEA a cost build-up plate: the price drawn as the stack of what it has to pay for
+   PICTURE full-width stacked bar of the selected SKU's sell price, segments labelled, margin in carmine
+   COLOUR white ground, ink #10131a, prussian blues for costs, carmine for margin and the price
+   TYPE Literata 600 display + Literata text, tabular figures in the grid
+   LAYOUT title left with batch totals right; the bar under it full width with the worked sum; grid below; duty table and import/export last. Phone: same order, grid scrolls sideways */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5b6270,#9aa2b1);--line:light-dark(#dfe3ea,#2a303b);--panel:light-dark(#f6f8fb,#161a22);--in:light-dark(#fffdf3,#1b1f28);--c1:light-dark(#0b4f8a,#5c9fe0);--c2:light-dark(#3f7fb8,#3c76ad);--c3:light-dark(#8fb6da,#28507a);--f1:light-dark(#9aa1ad,#5b6372);--f2:light-dark(#c7ccd4,#3d4350);--acc:light-dark(#c1121f,#ff5a63);--warn:light-dark(#fde8ea,#3a1519)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0}
+h2{font-weight:600;font-size:24px;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0}
+.sub{color:var(--mute);margin-top:8px;max-width:62ch}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-top:2px solid var(--ink);padding-top:10px}
+.kpis b{display:block;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis span{font-size:13px;color:var(--mute)}
+.plate{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
+.plate-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 24px}
+.price{font-size:clamp(44px,7vw,76px);font-weight:700;color:var(--acc);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.who{font-size:18px;font-weight:600}
+.who small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.bar{display:flex;height:72px;margin-top:18px;border-radius:2px;overflow:hidden}
+.seg{height:100%;position:relative;transition:flex-basis .25s}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px 18px;margin-top:12px}
+.legend div{border-left:4px solid;padding-left:8px;font-size:14px;line-height:1.3}
+.legend b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.legend i{font-style:normal;color:var(--mute);font-size:13px}
+.sum{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(21em,1fr));gap:4px 28px;font-size:14px;color:var(--mute)}
+.sum div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dotted var(--line);padding:3px 0}
+.sum b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{margin-top:18px;padding:22px;background:var(--warn);color:var(--ink);border-left:4px solid var(--acc)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+button{font:inherit;font-size:14px;min-height:38px;padding:6px 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:3px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--c1);outline-offset:1px}
+button.pri{background:var(--ink);color:var(--bg)}
+button.ghost{border-color:transparent;padding:4px 8px;min-height:30px;color:var(--mute)}
+button:disabled{opacity:.4;cursor:default}
+.scroll{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;width:100%}
+th{background:var(--panel);text-align:left;font-weight:600;font-size:13px;padding:6px;border-bottom:1px solid var(--line);vertical-align:bottom;line-height:1.25}
+th.out{background:var(--ink);color:var(--bg)}
+td{border-bottom:1px solid var(--line);padding:2px 4px;white-space:nowrap}
+td.o{background:var(--panel);text-align:right;padding:2px 8px}
+td.p{font-weight:700;color:var(--acc)}
+tr.sel td{box-shadow:inset 0 2px 0 var(--c1),inset 0 -2px 0 var(--c1)}
+tr.bad td.st{background:var(--warn)}
+td select{min-width:6.2em}
+td input,td select,th input{font:inherit;font-size:14px;width:100%;border:1px solid transparent;background:var(--in);color:var(--ink);padding:5px 6px;border-radius:2px;font-variant-numeric:tabular-nums}
+td input:hover,td select:hover,th input:hover{border-color:var(--line)}
+th input{background:var(--bg);font-weight:600;font-size:13px;min-width:7em}
+input.n{text-align:right;width:6.5em}
+input.w{width:13em}
+input.s{width:8.5em}
+.u{color:var(--mute);font-size:12px;margin-left:2px}
+.st{font-size:13px;white-space:normal;min-width:13em}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+textarea{width:100%;min-height:150px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);background:var(--in);color:var(--ink);padding:8px}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+.flag{color:var(--acc);font-size:13px}
+.sec{border-top:2px solid var(--ink)}
+@media(min-width:1000px){.legend{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:820px){.head,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpis b{font-size:22px}.bar{height:52px}}
+@media(prefers-reduced-motion:reduce){.seg{transition:none}}
+</style>
+
+<div id="root"><div class="band"><div class="wrap"><h1>MTO Target Sell Price</h1><p class="sub">Loading calculator…</p></div></div></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<script type="text/babel" data-presets="react">
+{
+const { useState, useMemo, useRef } = React;
+const REGIONS = ["US", "Canada", "EU", "China"];
+let seq = 100; const uid = () => "k" + (++seq);
+const num = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+const hs6 = v => String(v ?? "").replace(/\D/g, "");
+const usd = v => v == null ? "–" : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = v => v == null ? "–" : (v * 100).toFixed(1) + "%";
+
+// Sample data. Row 1 is the PRD 2.2 worked example. Duty rates are placeholders, not real tariffs.
+function seed() {
+  const P = [{ id: "pc", label: "Commission" }, { id: "pa", label: "Allowance" }];
+  const F = [{ id: "ff", label: "Fulfillment" }];
+  const r = (sku, desc, hs, region, fc, ship, pc, pa, lic, licType, ff, margin) =>
+    ({ id: uid(), sku, desc, hs, region, fc: String(fc), ship: String(ship), pct: { pc: String(pc), pa: String(pa) }, lic: String(lic), licType, fix: { ff: String(ff) }, margin: String(margin) });
+  return {
+    pctCols: P, fixCols: F,
+    rows: [
+      r("EX-PRD-2.2", "PRD worked example (licensed tumbler)", "701337", "US", 4.20, 0.85, 15, 0, 8, "%", 1.10, 30),
+      r("SAMPLE-002", "Stemless wine glass, 4-pk", "701328", "US", 6.10, 1.20, 12, 3, 0, "%", 1.10, 35),
+      r("SAMPLE-003", "Glass storage jar, licensed", "701349", "Canada", 3.40, 0.95, 10, 2, 0.45, "$", 1.25, 32),
+      r("SAMPLE-004", "Coffee mug, 2-pk", "691200", "EU", 2.80, 1.05, 18, 5, 0, "%", 1.40, 30),
+      r("SAMPLE-005", "HS code not in duty table yet", "701399", "China", 5.00, 0.70, 10, 0, 0, "%", 0.90, 28),
+    ],
+    duty: [
+      { id: uid(), hs: "701337", region: "US", base: "10", extra: "0", note: "SAMPLE: 10% so row 1 matches the PRD example" },
+      { id: uid(), hs: "701328", region: "US", base: "5", extra: "25", note: "SAMPLE: base + additional tariff" },
+      { id: uid(), hs: "701349", region: "Canada", base: "7", extra: "0", note: "SAMPLE placeholder" },
+      { id: uid(), hs: "691200", region: "EU", base: "12", extra: "0", note: "SAMPLE placeholder (EU uses CIF; this tool uses FOB)" },
+    ],
+  };
+}
+
+// The cost model. Full precision throughout; rounding happens only in display.
+function calc(row, S, dutyMap) {
+  const hs = hs6(row.hs), fc = num(row.fc), ship = num(row.ship);
+  const licPct = row.licType === "$" ? 0 : num(row.lic) / 100;
+  const licFlat = row.licType === "$" ? num(row.lic) : 0;
+  const pctFees = S.pctCols.reduce((a, c) => a + num(row.pct[c.id]) / 100, 0);
+  const fixOnly = S.fixCols.reduce((a, c) => a + num(row.fix[c.id]), 0);
+  const fixed = fixOnly + licFlat;
+  const margin = num(row.margin) / 100;
+  const load = pctFees + licPct + margin;
+  const d = hs.length === 6 ? dutyMap.get(hs + "|" + row.region) : null;
+  const dutyRate = d ? (num(d.base) + num(d.extra)) / 100 : null;
+  const duty = dutyRate == null ? null : fc * dutyRate;
+  const elc = duty == null ? null : fc + ship + duty;
+  let status = "OK";
+  if (!hs) status = "Enter HS code";
+  else if (hs.length !== 6) status = "HS code must be 6 digits";
+  else if (!row.region) status = "Enter region";
+  else if (!d) status = "HS + region not in duty table";
+  else if (String(row.fc).trim() === "") status = "Enter first cost";
+  else if (String(row.margin).trim() === "") status = "Enter target margin";
+  else if (load >= 1) status = "Percent load ≥ 100%: no price possible";
+  const price = status === "OK" ? (elc + fixed) / (1 - load) : null;
+  const profit = price == null ? null : price - elc - fixed - price * (pctFees + licPct);
+  return { fc, ship, dutyRate, duty, elc, fixOnly, fixed, licPct, licFlat, pctFees, margin, load, price, profit, realized: price ? profit / price : null, status };
+}
+
+// CSV helpers
+const csvCell = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function parseDelimited(text) {
+  const delim = text.includes("\t") ? "\t" : ",";
+  const out = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); out.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row); }
+  return out.filter(r => r.some(c => c.trim() !== ""));
+}
+
+function Seg({ w, color }) { return <div className="seg" style={{ flexBasis: (w * 100) + "%", background: color }} />; }
+
+function App() {
+  const [S, setS] = useState(seed);
+  const [hist, setHist] = useState([]);
+  const [selId, setSel] = useState(S.rows[0].id);
+  const [csv, setCsv] = useState("");
+  const [paste, setPaste] = useState("");
+  const [msg, setMsg] = useState("");
+  const lastKey = useRef("");
+
+  // Every edit goes through here so undo works. Typing in one cell counts as one undo step.
+  const edit = (fn, key) => {
+    setS(prev => {
+      if (key !== lastKey.current || !key) setHist(h => [...h.slice(-99), prev]);
+      lastKey.current = key || "";
+      return fn(structuredClone(prev));
+    });
+  };
+  const undo = () => { if (!hist.length) return; setS(hist[hist.length - 1]); setHist(h => h.slice(0, -1)); lastKey.current = ""; };
+
+  const { dutyMap, dupKeys } = useMemo(() => {
+    const m = new Map(), dup = new Set();
+    S.duty.forEach(d => { const k = hs6(d.hs) + "|" + d.region; if (m.has(k)) dup.add(d.id); else m.set(k, d); });
+    return { dutyMap: m, dupKeys: dup };
+  }, [S.duty]);
+  const results = useMemo(() => new Map(S.rows.map(r => [r.id, calc(r, S, dutyMap)])), [S, dutyMap]);
+
+  const priced = S.rows.filter(r => results.get(r.id).price != null);
+  const flagged = S.rows.length - priced.length;
+  const avgPrice = priced.length ? priced.reduce((a, r) => a + results.get(r.id).price, 0) / priced.length : null;
+
+  const selRow = S.rows.find(r => r.id === selId) || S.rows[0];
+  const R = selRow ? results.get(selRow.id) : null;
+
+  const setRow = (id, f, v, sub) => edit(s => { const r = s.rows.find(x => x.id === id); if (sub) r[sub][f] = v; else r[f] = v; return s; }, id + f + (sub || ""));
+  const addRow = () => { const id = uid(); edit(s => { s.rows.push({ id, sku: "", desc: "", hs: "", region: "US", fc: "", ship: "", pct: {}, lic: "0", licType: "%", fix: {}, margin: "30" }); return s; }); setSel(id); };
+  const dupRow = id => { const nid = uid(); edit(s => { const i = s.rows.findIndex(x => x.id === id); s.rows.splice(i + 1, 0, { ...structuredClone(s.rows[i]), id: nid, sku: s.rows[i].sku + "-copy" }); return s; }); setSel(nid); };
+  const delRow = id => edit(s => { s.rows = s.rows.filter(x => x.id !== id); return s; });
+  const addCol = kind => edit(s => { s[kind].push({ id: uid(), label: kind === "pctCols" ? "New % fee" : "New fixed fee" }); return s; });
+  const renameCol = (kind, id, v) => edit(s => { s[kind].find(c => c.id === id).label = v; return s; }, kind + id);
+  const delCol = (kind, id) => edit(s => { s[kind] = s[kind].filter(c => c.id !== id); return s; });
+  const setDuty = (id, f, v) => edit(s => { s.duty.find(d => d.id === id)[f] = v; return s; }, "d" + id + f);
+  const addDuty = () => edit(s => { s.duty.push({ id: uid(), hs: "", region: "US", base: "", extra: "0", note: "" }); return s; });
+  const delDuty = id => edit(s => { s.duty = s.duty.filter(d => d.id !== id); return s; });
+
+  const header = () => ["SKU", "Description", "HS6", "Region", "FirstCost", "ShippingPerUnit", ...S.pctCols.map(c => "%:" + c.label), "LicensingValue", "LicensingType", ...S.fixCols.map(c => "$:" + c.label), "TargetMarginPct", "DutyRate", "Duty", "ELC", "FixedLoad", "PercentLoad", "TargetSellPrice", "GrossProfit", "RealizedMargin", "Status"];
+  const makeCsv = () => {
+    const lines = [header()];
+    S.rows.forEach(r => { const c = results.get(r.id); lines.push([r.sku, r.desc, hs6(r.hs), r.region, r.fc, r.ship, ...S.pctCols.map(k => r.pct[k.id] ?? ""), r.lic, r.licType, ...S.fixCols.map(k => r.fix[k.id] ?? ""), r.margin, c.dutyRate, c.duty, c.elc, c.fixed, c.load, c.price, c.profit, c.realized, c.status]); });
+    const text = lines.map(l => l.map(csvCell).join(",")).join("\n");
+    setCsv(text);
+    navigator.clipboard?.writeText(text).then(() => setMsg("CSV copied to clipboard. It is also in the box below."), () => setMsg("Copy didn't work here. Select the text in the box below instead."));
+  };
+  const importRows = () => {
+    const t = parseDelimited(paste);
+    if (t.length < 2) { setMsg("Paste a header row plus at least one data row."); return; }
+    const h = t[0].map(x => x.trim()); const ix = n => h.findIndex(x => x.toLowerCase() === n.toLowerCase());
+    if (ix("SKU") < 0) { setMsg("The header row needs a SKU column. Use Copy CSV to see the expected columns."); return; }
+    edit(s => {
+      const colFor = (kind, label) => { let c = s[kind].find(x => x.label.toLowerCase() === label.toLowerCase()); if (!c) { c = { id: uid(), label }; s[kind].push(c); } return c.id; };
+      const pmap = h.map((x, i) => x.startsWith("%:") ? [i, colFor("pctCols", x.slice(2))] : null).filter(Boolean);
+      const fmap = h.map((x, i) => x.startsWith("$:") ? [i, colFor("fixCols", x.slice(2))] : null).filter(Boolean);
+      const g = (r, n, d = "") => ix(n) >= 0 ? (r[ix(n)] ?? d).trim() : d;
+      t.slice(1).forEach(r => {
+        const row = { id: uid(), sku: g(r, "SKU"), desc: g(r, "Description"), hs: g(r, "HS6"), region: REGIONS.find(x => x.toLowerCase() === g(r, "Region").toLowerCase()) || "", fc: g(r, "FirstCost"), ship: g(r, "ShippingPerUnit"), pct: {}, fix: {}, lic: g(r, "LicensingValue", "0"), licType: g(r, "LicensingType") === "$" ? "$" : "%", margin: g(r, "TargetMarginPct") };
+        pmap.forEach(([i, id]) => row.pct[id] = (r[i] ?? "").trim());
+        fmap.forEach(([i, id]) => row.fix[id] = (r[i] ?? "").trim());
+        s.rows.push(row);
+      });
+      return s;
+    });
+    setMsg(`Imported ${t.length - 1} row${t.length === 2 ? "" : "s"}. Calculated columns in the paste were ignored and recomputed.`);
+    setPaste("");
+  };
+
+  const segs = R && R.price ? [
+    { k: "First cost", v: R.fc, c: "var(--c1)" },
+    { k: "Shipping", v: R.ship, c: "var(--c2)" },
+    { k: "Duty", v: R.duty, c: "var(--c3)", note: pct(R.dutyRate) + " of first cost" },
+    { k: "Fixed fees", v: R.fixOnly, c: "var(--f1)" },
+    { k: "Licensing", v: R.licFlat + R.price * R.licPct, c: "var(--f2)", note: selRow.licType === "$" ? "flat per unit" : selRow.lic + "% of price" },
+    { k: "% fees", v: R.price * R.pctFees, c: "color-mix(in srgb,var(--f2) 55%,var(--bg))", note: pct(R.pctFees) + " of price" },
+    { k: "Gross margin", v: R.profit, c: "var(--acc)", note: pct(R.realized) + " of price" },
+  ] : [];
+
+  return (
+    <div>
+      <div className="band"><div className="wrap">
+        <div className="head">
+          <div>
+            <h1>MTO Target Sell Price</h1>
+            <p className="sub">The lowest price that still clears the target gross margin after duty, fees and licensing. Price = (ELC + fixed fees) ÷ (1 − % fees − licensing % − margin %).</p>
+          </div>
+          <div className="kpis">
+            <div><b>{S.rows.length}</b><span>SKUs in batch</span></div>
+            <div><b style={{ color: flagged ? "var(--acc)" : "inherit" }}>{flagged}</b><span>need attention</span></div>
+            <div><b>{usd(avgPrice)}</b><span>average target price</span></div>
+          </div>
+        </div>
+
+        <div className="plate">
+          <div className="plate-top">
+            <div className="who">{selRow ? (selRow.sku || "Untitled SKU") : "No rows"}<small>{selRow ? [selRow.desc, selRow.region, selRow.hs && "HS " + hs6(selRow.hs)].filter(Boolean).join(" · ") : "Add a row to start"}</small></div>
+            {R && R.price != null && <div className="price">{usd(R.price)}</div>}
+          </div>
+          {R && R.price != null ? <>
+            <div className="bar" role="img" aria-label={"Price build-up for " + selRow.sku}>{segs.map(s => <Seg key={s.k} w={Math.max(0, s.v) / R.price} color={s.c} />)}</div>
+            <div className="legend">{segs.map(s => <div key={s.k} style={{ borderColor: s.c }}>{s.k}<b>{usd(s.v)}</b><i>{s.note || pct(s.v / R.price) + " of price"}</i></div>)}</div>
+            <div className="sum">
+              <div>ELC = {usd(R.fc)} + {usd(R.ship)} + {usd(R.duty)}<b>{usd(R.elc)}</b></div>
+              <div>Fixed load (fees + flat licensing)<b>{usd(R.fixed)}</b></div>
+              <div>Percent load = {pct(R.pctFees)} + {pct(R.licPct)} + {pct(R.margin)}<b>{pct(R.load)}</b></div>
+              <div>({usd(R.elc)} + {usd(R.fixed)}) ÷ (1 − {pct(R.load)})<b>{usd(R.price)}</b></div>
+              <div>Gross profit per unit<b>{usd(R.profit)}</b></div>
+              <div>Realized margin (check vs {pct(R.margin)} target)<b>{pct(R.realized)}</b></div>
+            </div>
+          </> : <div className="empty"><b>No price for this row.</b> {R ? R.status + "." : ""} {R && R.status.startsWith("HS + region") && "Add this HS code and region to the duty table below. The tool doesn't assume 0% duty."}</div>}
+        </div>
+      </div></div>
+
+      <div className="band sec"><div className="wrap">
+        <h2>Batch grid</h2>
+        <p className="note">Click a row to draw its build-up above. Enter percentages as numbers (15 = 15%). Grey columns are calculated. Rows marked SAMPLE are examples to overwrite.</p>
+        <div className="tools">
+          <button className="pri" onClick={addRow}>Add SKU</button>
+          <button onClick={() => addCol("pctCols")}>Add % fee column</button>
+          <button onClick={() => addCol("fixCols")}>Add fixed fee column</button>
+          <button onClick={undo} disabled={!hist.length}>Undo</button>
+          <button onClick={() => { edit(() => seed()); setSel(null); }}>Reset to samples</button>
+        </div>
+        <div className="scroll"><table>
+          <thead><tr>
+            <th>SKU</th><th>Description</th><th>HS6</th><th>Region</th><th>First cost $</th><th>Ship $/unit</th>
+            {S.pctCols.map(c => <th key={c.id}><input aria-label="% fee column name" value={c.label} onChange={e => renameCol("pctCols", c.id, e.target.value)} />% of price <button className="ghost" aria-label={"Remove " + c.label} onClick={() => delCol("pctCols", c.id)}>×</button></th>)}
+            <th>Licensing</th>
+            {S.fixCols.map(c => <th key={c.id}><input aria-label="Fixed fee column name" value={c.label} onChange={e => renameCol("fixCols", c.id, e.target.value)} />$ per unit <button className="ghost" aria-label={"Remove " + c.label} onClick={() => delCol("fixCols", c.id)}>×</button></th>)}
+            <th>Target margin %</th>
+            <th className="out">Duty rate</th><th className="out">Duty $</th><th className="out">ELC $</th><th className="out">Fixed load $</th><th className="out">% load</th><th className="out">Target sell price</th><th className="out">Gross profit $</th><th className="out">Realized margin</th><th className="out">Status</th><th></th>
+          </tr></thead>
+          <tbody>{S.rows.map(r => { const c = results.get(r.id); const I = (f, cls, sub) => <input className={cls} inputMode={cls === "n" ? "decimal" : undefined} value={(sub ? r[sub][f] : r[f]) ?? ""} onChange={e => setRow(r.id, f, e.target.value, sub)} />;
+            return <tr key={r.id} className={(r.id === selRow?.id ? "sel " : "") + (c.status !== "OK" ? "bad" : "")} onClick={() => setSel(r.id)}>
+              <td>{I("sku", "s")}</td><td>{I("desc", "w")}</td><td>{I("hs", "n")}</td>
+              <td><select value={r.region} onChange={e => setRow(r.id, "region", e.target.value)}><option value="">–</option>{REGIONS.map(x => <option key={x}>{x}</option>)}</select></td>
+              <td>{I("fc", "n")}</td><td>{I("ship", "n")}</td>
+              {S.pctCols.map(k => <td key={k.id}>{I(k.id, "n", "pct")}</td>)}
+              <td style={{ display: "flex", gap: 4 }}>{I("lic", "n")}<select aria-label="Licensing type" value={r.licType} onChange={e => setRow(r.id, "licType", e.target.value)}><option value="%">% of price</option><option value="$">$ flat</option></select></td>
+              {S.fixCols.map(k => <td key={k.id}>{I(k.id, "n", "fix")}</td>)}
+              <td>{I("margin", "n")}</td>
+              <td className="o">{pct(c.dutyRate)}</td><td className="o">{usd(c.duty)}</td><td className="o">{usd(c.elc)}</td><td className="o">{usd(c.fixed)}</td><td className="o">{pct(c.load)}</td>
+              <td className="o p">{usd(c.price)}</td><td className="o">{usd(c.profit)}</td><td className="o">{pct(c.realized)}</td>
+              <td className="st">{c.status === "OK" ? "OK" : <span className="flag">{c.status}</span>}</td>
+              <td><button className="ghost" onClick={e => { e.stopPropagation(); dupRow(r.id); }}>Copy</button><button className="ghost" onClick={e => { e.stopPropagation(); delRow(r.id); }}>Delete</button></td>
+            </tr>; })}</tbody>
+        </table></div>
+      </div></div>
+
+      <div className="band sec"><div className="wrap cols">
+        <div>
+          <h2>Duty rates by HS code</h2>
+          <p className="note">Duty = first cost × (base + additional tariff), FOB basis. <b>The rows below are SAMPLE placeholders, not real tariffs.</b> For real rates use USITC HTS (US), CBSA Customs Tariff (Canada), EU TARIC, China Customs, or ask your broker.</p>
+          <div className="tools"><button onClick={addDuty}>Add rate</button></div>
+          <div className="scroll"><table>
+            <thead><tr><th>HS6</th><th>Region</th><th>Base %</th><th>Addl. tariff %</th><th className="out">Total</th><th>Source / note</th><th></th></tr></thead>
+            <tbody>{S.duty.map(d => <tr key={d.id} className={dupKeys.has(d.id) || hs6(d.hs).length !== 6 ? "bad" : ""}>
+              <td><input className="n" value={d.hs} onChange={e => setDuty(d.id, "hs", e.target.value)} /></td>
+              <td><select value={d.region} onChange={e => setDuty(d.id, "region", e.target.value)}>{REGIONS.map(x => <option key={x}>{x}</option>)}</select></td>
+              <td><input className="n" inputMode="decimal" value={d.base} onChange={e => setDuty(d.id, "base", e.target.value)} /></td>
+              <td><input className="n" inputMode="decimal" value={d.extra} onChange={e => setDuty(d.id, "extra", e.target.value)} /></td>
+              <td className="o">{pct((num(d.base) + num(d.extra)) / 100)}</td>
+              <td className="st"><input className="w" value={d.note} onChange={e => setDuty(d.id, "note", e.target.value)} />{dupKeys.has(d.id) && <div className="flag">Duplicate. The first match is used.</div>}{hs6(d.hs).length !== 6 && <div className="flag">Needs 6 digits</div>}</td>
+              <td><button className="ghost" onClick={() => delDuty(d.id)}>Delete</button></td>
+            </tr>)}</tbody>
+          </table></div>
+        </div>
+        <div>
+          <h2>Move data in and out</h2>
+          <p className="note">Nothing is saved when you close or refresh the page, so copy the CSV out before you leave. Paste rows from Excel or CSV with the same headers to bring a batch back in.</p>
+          <div className="tools"><button className="pri" onClick={makeCsv}>Copy CSV</button></div>
+          {msg && <p className="note" role="status">{msg}</p>}
+          {csv && <textarea readOnly value={csv} aria-label="CSV output" onFocus={e => e.target.select()} />}
+          <p className="note" style={{ marginTop: 14 }}>Paste rows (header row first; % fee headers start with "%:" and fixed fee headers with "$:")</p>
+          <textarea value={paste} onChange={e => setPaste(e.target.value)} aria-label="Paste rows to import" placeholder={"SKU\tDescription\tHS6\tRegion\tFirstCost\tShippingPerUnit\t%:Commission\tLicensingValue\tLicensingType\t$:Fulfillment\tTargetMarginPct"} />
+          <div className="tools"><button onClick={importRows} disabled={!paste.trim()}>Import rows</button></div>
+        </div>
+      </div></div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+}
+</script>
